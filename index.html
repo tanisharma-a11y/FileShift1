@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="FileShift — convert PDFs, images, and text files in your browser. Nothing leaves your device." />
+  <meta name="theme-color" content="#f5f0e8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1a1612" media="(prefers-color-scheme: dark)" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FileShift" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="FileShift — Browser File Converter" />
+  <meta property="og:description" content="Convert PDFs, images, and text files in your browser. Nothing leaves your device." />
+  <meta property="og:type" content="website" />
+
+  <title>FileShift — Browser File Converter</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,300;1,9..144,500&family=Geist+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Libraries loaded async — app.js waits for them -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" async></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" async></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js" async></script>
+  <!-- jsPDF — client-side PDF generation (Image→PDF, Text→PDF) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" async></script>
+</head>
+<body>
+
+  <!-- ── SKIP LINK (a11y) ── -->
+  <a href="#converter" class="skip-link">Skip to converter</a>
+
+  <!-- ── NAV ── -->
+  <header class="site-header" role="banner">
+    <nav class="nav" aria-label="Main navigation">
+      <a href="#" class="nav-brand" aria-label="FileShift home">
+        <svg class="brand-icon" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="10" height="10" rx="2.5" fill="currentColor"/>
+          <rect x="15" y="1" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.45"/>
+          <rect x="1" y="15" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.45"/>
+          <rect x="15" y="15" width="10" height="10" rx="2.5" fill="currentColor"/>
+        </svg>
+        <span>FileShift</span>
+      </a>
+
+      <div class="nav-links" role="list">
+        <a href="#converter" role="listitem">Converter</a>
+        <a href="#formats" role="listitem">Formats</a>
+        <a href="#how" role="listitem">How it works</a>
+        <a href="#faq" role="listitem">FAQ</a>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Theme toggle — uses CSS color-scheme + data-theme -->
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <!-- Install PWA button — shown only when installable -->
+        <button class="btn-install hidden" id="installBtn" aria-label="Install app">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Install
+        </button>
+
+        <a href="#converter" class="btn-nav-cta">Open Converter</a>
+      </div>
+
+      <button class="hamburger" id="hamburger" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+
+    <!-- Mobile drawer — uses popover API where supported, fallback class toggle -->
+    <div class="mobile-drawer" id="mobileMenu" role="dialog" aria-label="Navigation menu">
+      <div class="drawer-inner">
+        <button class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button>
+        <nav class="drawer-links" aria-label="Mobile navigation">
+          <a href="#converter">Converter</a>
+          <a href="#formats">Formats</a>
+          <a href="#how">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <a href="#converter" class="btn-solid drawer-cta">Open Converter</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── HERO ── -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-text">
+        <div class="hero-eyebrow" role="status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>Runs fully offline · no uploads · no accounts</span>
+        </div>
+
+        <h1 class="hero-heading" id="hero-heading">
+          File conversion,<br />
+          <em>done locally</em>
+        </h1>
+
+        <p class="hero-body">
+          PDFs to images. Images to PDF. PNG to WEBP. HTML to Markdown.
+          All processed inside your browser using the Canvas API — your files never leave the tab.
+        </p>
+
+        <div class="hero-ctas">
+          <a href="#converter" class="btn-solid">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Start converting
+          </a>
+          <a href="#formats" class="btn-outline">View all formats</a>
+        </div>
+
+        <div class="hero-tech-strip" aria-label="Technologies used">
+          <span title="Web Workers">Workers</span>
+          <span class="strip-sep" aria-hidden="true">·</span>
+          <span title="Progressive Web App">PWA</span>
+          <span class="strip-sep" aria-hidden="true">·</span>
+          <span title="View Transitions API">View Transitions</span>
+          <span class="strip-sep" aria-hidden="true">·</span>
+          <span title="Service Worker">Offline</span>
+          <span class="strip-sep" aria-hidden="true">·</span>
+          <span title="Web Share API">Share API</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="visual-card vc-back-2"></div>
+        <div class="visual-card vc-back-1"></div>
+        <div class="visual-card vc-main">
+          <div class="vc-header">
+            <span class="vc-dot r"></span>
+            <span class="vc-dot y"></span>
+            <span class="vc-dot g"></span>
+            <span class="vc-title">converter</span>
+          </div>
+          <div class="vc-body">
+            <div class="vc-file">
+              <span class="vc-file-icon">📕</span>
+              <div class="vc-file-info">
+                <span class="vc-file-name">report.pdf</span>
+                <span class="vc-file-size">2.4 MB</span>
+              </div>
+            </div>
+            <div class="vc-arrow">↓</div>
+            <div class="vc-chips">
+              <span class="vc-chip active">JPEG</span>
+              <span class="vc-chip">PNG</span>
+              <span class="vc-chip">WEBP</span>
+            </div>
+            <div class="vc-progress">
+              <div class="vc-progress-fill"></div>
+            </div>
+            <div class="vc-status">Converting page 3 of 8…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FEATURE STRIP ── -->
+    <div class="feature-strip" role="list" aria-label="Key features">
+      <div class="feature-item" role="listitem">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Zero uploads</span>
+      </div>
+      <div class="feature-item" role="listitem">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>Instant results</span>
+      </div>
+      <div class="feature-item" role="listitem">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+        <span>Works offline</span>
+      </div>
+      <div class="feature-item" role="listitem">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span>Open source</span>
+      </div>
+    </div>
+
+    <!-- ── CONVERTER ── -->
+    <section class="converter-section" id="converter" aria-labelledby="converter-heading">
+      <div class="section-head">
+        <span class="section-tag">converter</span>
+        <h2 id="converter-heading">Drop a file, pick a format</h2>
+        <p>That's genuinely all there is to it.</p>
+      </div>
+
+      <div class="converter-wrap">
+
+        <!-- Step indicator -->
+        <ol class="step-track" aria-label="Conversion steps">
+          <li class="step-item is-active" id="step-ind-1" aria-current="step">
+            <div class="step-bubble">1</div>
+            <span>Upload</span>
+          </li>
+          <li class="step-item" id="step-ind-2">
+            <div class="step-bubble">2</div>
+            <span>Format</span>
+          </li>
+          <li class="step-item" id="step-ind-3">
+            <div class="step-bubble">3</div>
+            <span>Download</span>
+          </li>
+        </ol>
+
+        <!-- Panel -->
+        <div class="converter-panel" id="converterPanel">
+
+          <!-- STEP 1: Drop -->
+          <div class="c-step" id="s1" aria-label="Step 1: upload a file">
+            <div class="dropzone" id="dropzone" role="button" tabindex="0"
+                 aria-label="Drop a file here or press Enter to browse"
+                 aria-describedby="dz-hint">
+              <input type="file" id="fileInput" accept="*/*" aria-label="Choose file to convert" />
+              <div class="dz-inner" aria-hidden="true">
+                <div class="dz-icon-wrap">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <polyline points="16 16 12 12 8 16"/>
+                    <line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                  </svg>
+                </div>
+                <p class="dz-label">Drop a file here</p>
+                <p class="dz-sub">or <span class="dz-link">click to browse</span></p>
+                <div class="dz-types" aria-label="Supported types">
+                  <span>PDF</span><span>PNG</span><span>JPG</span><span>WEBP</span>
+                  <span>GIF</span><span>SVG</span><span>TXT</span><span>HTML</span><span>JSON</span>
+                </div>
+              </div>
+            </div>
+            <p class="dz-hint" id="dz-hint">No file size limit. Files stay on your device.</p>
+          </div>
+
+          <!-- STEP 2: Format -->
+          <div class="c-step hidden" id="s2" aria-label="Step 2: choose output format">
+            <div class="file-row" id="fileRow">
+              <span class="file-row-icon" id="fileIcon" aria-hidden="true">📄</span>
+              <div class="file-row-info">
+                <span class="file-row-name" id="fileName">file.pdf</span>
+                <span class="file-row-meta" id="fileMeta">—</span>
+              </div>
+              <button class="file-row-remove" id="removeFile" aria-label="Remove file">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="format-block">
+              <p class="format-block-label" id="format-label">Convert to</p>
+              <div class="format-chips" id="formatChips" role="group" aria-labelledby="format-label"></div>
+            </div>
+
+            <!-- Image quality slider — only shown for lossy formats -->
+            <div class="quality-row hidden" id="qualityRow">
+              <label class="quality-label" for="qualitySlider">
+                Quality
+                <span class="quality-val" id="qualityVal">92</span>
+              </label>
+              <input type="range" id="qualitySlider" min="1" max="100" value="92"
+                     aria-valuemin="1" aria-valuemax="100" aria-valuenow="92"
+                     aria-label="Output image quality" />
+            </div>
+
+            <button class="btn-convert" id="convertBtn" disabled aria-busy="false">
+              <span id="convertLabel">Pick a format first</span>
+              <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+              </svg>
+              <span class="btn-spinner hidden" id="btnSpinner" role="status" aria-label="Converting"></span>
+            </button>
+
+            <div class="progress-wrap hidden" id="progressWrap">
+              <div class="prog-bar-track"><div class="prog-bar-fill" id="progFill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+              <span class="prog-label" id="progLabel" aria-live="polite">Processing…</span>
+            </div>
+          </div>
+
+          <!-- STEP 3: Done -->
+          <div class="c-step hidden" id="s3" aria-label="Step 3: download result" aria-live="polite">
+            <div class="done-banner" role="status">
+              <div class="done-check" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </div>
+              <div>
+                <p class="done-title" id="doneTitle">Converted!</p>
+                <p class="done-meta" id="doneMeta">1 file ready</p>
+              </div>
+            </div>
+
+            <div class="preview-block" id="previewBlock"></div>
+
+            <div class="done-actions">
+              <div id="dlSlot"></div>
+              <!-- Web Share API button — shown when navigator.share is available -->
+              <button class="btn-share hidden" id="shareBtn" aria-label="Share converted file">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                </svg>
+                Share
+              </button>
+              <button class="btn-ghost" id="resetBtn">Convert another file</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FORMATS ── -->
+    <section class="formats-section" id="formats" aria-labelledby="formats-heading">
+      <div class="section-head">
+        <span class="section-tag">supported formats</span>
+        <h2 id="formats-heading">What you can convert</h2>
+      </div>
+      <div class="formats-grid">
+        <div class="fmt-card">
+          <div class="fmt-card-badge pdf">PDF</div>
+          <h3>PDF to Image</h3>
+          <p>Every page becomes an image. JPEG, PNG, or WEBP. Multiple pages are zipped automatically.</p>
+          <div class="fmt-card-chips"><span>→ JPEG</span><span>→ PNG</span><span>→ WEBP</span></div>
+        </div>
+        <div class="fmt-card">
+          <div class="fmt-card-badge img">IMG</div>
+          <h3>Image Formats</h3>
+          <p>Convert between PNG, JPEG, WEBP, GIF, and BMP. Transparent images get a white background when converting to JPEG.</p>
+          <div class="fmt-card-chips"><span>PNG</span><span>JPEG</span><span>WEBP</span><span>GIF</span><span>BMP</span></div>
+        </div>
+        <div class="fmt-card fmt-card-new">
+          <div class="fmt-card-badge pdf-gen">→ PDF</div>
+          <h3>Anything to PDF</h3>
+          <p>Convert images (PNG, JPEG, WEBP, GIF, BMP, SVG) or text files (TXT, HTML, JSON) directly to a PDF document. No server involved.</p>
+          <div class="fmt-card-chips"><span>PNG → PDF</span><span>JPEG → PDF</span><span>TXT → PDF</span><span>HTML → PDF</span></div>
+        </div>
+        <div class="fmt-card">
+          <div class="fmt-card-badge txt">TXT</div>
+          <h3>Text &amp; Data</h3>
+          <p>Plain text to HTML or Markdown. HTML stripped to text. JSON pretty-printed or wrapped in a syntax-highlighted viewer.</p>
+          <div class="fmt-card-chips"><span>TXT</span><span>HTML</span><span>Markdown</span><span>JSON</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── HOW IT WORKS ── -->
+    <section class="how-section" id="how" aria-labelledby="how-heading">
+      <div class="section-head">
+        <span class="section-tag">under the hood</span>
+        <h2 id="how-heading">How it actually works</h2>
+      </div>
+      <div class="how-grid">
+        <article class="how-card">
+          <div class="how-num" aria-hidden="true">01</div>
+          <h3>File API reads your file</h3>
+          <p>The browser's <code>File API</code> reads your file directly off disk into memory. It never touches a network request.</p>
+        </article>
+        <article class="how-card">
+          <div class="how-num" aria-hidden="true">02</div>
+          <h3>Canvas API does the conversion</h3>
+          <p>Images are drawn onto an HTML5 <code>&lt;canvas&gt;</code> and re-encoded. PDFs are rendered page-by-page via PDF.js at 2× scale.</p>
+        </article>
+        <article class="how-card">
+          <div class="how-num" aria-hidden="true">03</div>
+          <h3>Blob API hands it back</h3>
+          <p>The result is a <code>Blob</code> object. A temporary object URL is created and handed to you as a download link.</p>
+        </article>
+        <article class="how-card how-card-alt">
+          <div class="tech-stack-label">Modern APIs used</div>
+          <ul class="tech-list" aria-label="Technologies">
+            <li><code>View Transitions API</code> — smooth step animations</li>
+            <li><code>Service Worker</code> — full offline support</li>
+            <li><code>Web Share API</code> — native share on mobile</li>
+            <li><code>CSS @starting-style</code> — entry animations</li>
+            <li><code>Container Queries</code> — responsive panel layout</li>
+            <li><code>Scroll-driven Animations</code> — progress-linked effects</li>
+            <li><code>CSS :has()</code> — state-driven styling</li>
+            <li><code>Popover API</code> — mobile drawer</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ── FAQ ── -->
+    <section class="faq-section" id="faq" aria-labelledby="faq-heading">
+      <div class="section-head">
+        <span class="section-tag">faq</span>
+        <h2 id="faq-heading">Common questions</h2>
+      </div>
+      <div class="faq-list" role="list">
+        <details class="faq-item" role="listitem">
+          <summary>Is there a file size limit?</summary>
+          <p>No server-side limit. The real ceiling is your device RAM. PDFs with 30–50 pages at 2× scale are comfortable on most machines; beyond that you may see slowdowns.</p>
+        </details>
+        <details class="faq-item" role="listitem">
+          <summary>Does it work offline?</summary>
+          <p>Yes — after the first visit the Service Worker caches everything. PDF.js is also cached, so even PDF conversion works offline after that first load.</p>
+        </details>
+        <details class="faq-item" role="listitem">
+          <summary>Can I install it as an app?</summary>
+          <p>Yes — it's a full PWA. Chrome/Edge will show an install prompt. On iOS, tap Share → "Add to Home Screen."</p>
+        </details>
+        <details class="faq-item" role="listitem">
+          <summary>Why are multi-page PDFs zipped?</summary>
+          <p>Each page becomes a separate image file. A zip is the cleanest way to hand all of them back without multiple download dialogs.</p>
+        </details>
+        <details class="faq-item" role="listitem">
+          <summary>Why build this when Smallpdf exists?</summary>
+          <p>Smallpdf uploads your files to a server. This tool does everything locally — conversion happens inside your browser tab using the Canvas API and jsPDF. Nothing leaves your device.</p>
+        </details>
+        <details class="faq-item" role="listitem">
+          <summary>How does Image → PDF work without a server?</summary>
+          <p>It uses jsPDF, a JavaScript library that runs entirely in the browser. Your image is drawn onto a virtual PDF page sized to match the image dimensions. The result is a real, valid PDF Blob handed back as a download — no upload ever happens.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <footer class="footer" role="contentinfo">
+    <div class="footer-inner">
+      <div class="footer-brand-col">
+        <a href="#" class="footer-brand" aria-label="FileShift home">
+          <svg class="brand-icon" width="22" height="22" viewBox="0 0 26 26" aria-hidden="true">
+            <rect x="1" y="1" width="10" height="10" rx="2.5" fill="currentColor"/>
+            <rect x="15" y="1" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.45"/>
+            <rect x="1" y="15" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.45"/>
+            <rect x="15" y="15" width="10" height="10" rx="2.5" fill="currentColor"/>
+          </svg>
+          FileShift
+        </a>
+        <p>Convert files in your browser. No server. No account. No nonsense.</p>
+        <p class="footer-tech-note">Built with vanilla JS · View Transitions · PWA · Service Worker</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <div class="footer-col">
+          <p class="footer-col-head">Tool</p>
+          <a href="#converter">Converter</a>
+          <a href="#formats">Formats</a>
+          <a href="#how">How it works</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <div class="footer-col">
+          <p class="footer-col-head">Project</p>
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer">Report bug ↗</a>
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer">Changelog ↗</a>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p>MIT License &mdash; use it, fork it, improve it.</p>
+      <p class="footer-version">v2.0.0</p>
+    </div>
+  </footer>
+
+  <!-- ── TOAST REGION ── -->
+  <div class="toast-region" id="toastRegion" role="log" aria-live="polite" aria-label="Notifications"></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

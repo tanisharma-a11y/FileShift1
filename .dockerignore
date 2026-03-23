@@ -1,0 +1,16 @@
+# Git
+.git
+.gitignore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docs (not needed in the image)
+README.md
+LICENSE
+
+# Editor
+.vscode
+.idea
+*.swp
